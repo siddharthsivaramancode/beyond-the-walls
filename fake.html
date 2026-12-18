@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Fake computer</title><style>
+html,body{margin:0;height:100%;background:#2b2f31;overflow:hidden;font:14px "Segoe UI",sans-serif}
+#screen{position:absolute;left:50%;top:50%;width:1536px;height:864px;overflow:hidden;background:#f0f;transform-origin:0 0}
+iframe{position:absolute;border:0;left:0}#desk{top:0;width:1536px;height:864px}#bar{z-index:9999;width:0;height:0;border-radius:8px}
+.win{position:absolute;width:760px;height:460px;background:#f7f7f5;color:#222;border-radius:8px;box-shadow:0 12px 40px #0007;overflow:hidden}.win.big{left:0!important;top:0!important;width:1536px;height:816px;border-radius:0}
+.win header{display:flex;align-items:center;gap:6px;height:36px;padding:0 6px 0 12px;background:#e4e4e0;user-select:none}.win header span{flex:1}.win button{width:40px;height:28px;border:0;background:none;font-size:15px}.win button:hover{background:#0002}.win p{padding:20px}
+</style></head><body><div id="screen"><iframe id="desk" title="Desktop"></iframe><iframe id="bar" title="Taskbar"></iframe></div><script>
+// A pretend 1536 x 864 screen. Anything pink is a gap that a real screen would show as a glitch.
+const $=id=>document.getElementById(id),h=new URLSearchParams(location.search).get('hour'),act=b=>fetch('/shell',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});
+$('desk').src='/crew-v2.html?shell&pretend'+(h?'&hour='+h:'');$('bar').src='/bar.html?full=864&pretend'+(h?'&hour='+h:'');
+const fit=()=>{const k=Math.min(innerWidth/1536,innerHeight/864);window.fakeK=k;$('screen').style.transform=`scale(${k}) translate(-50%,-50%)`};fit();addEventListener('resize',fit);
+const es=new EventSource('/events'),open=new Map();let z=10;
+es.addEventListener('size',e=>{const r=JSON.parse(e.data),s=$('bar').style;s.left=r.x+'px';s.top=r.y+'px';s.width=r.w+'px';s.height=r.h+'px'});
+es.addEventListener('windows',e=>{const l=JSON.parse(e.data).list;
+  for(const[h,w]of open)if(!l.some(x=>x.h===h)){w.remove();open.delete(h)}
+  for(const x of l){let w=open.get(x.h);
+    if(!w){w=document.createElement('div');w.className='win';w.style.left=200+open.size*50+'px';w.style.top=90+open.size*36+'px';
+      w.innerHTML='<header><span></span><button title="Minimize">–</button><button title="Maximize">□</button><button title="Close">×</button></header><p>Pretend window for testing.</p>';w.querySelector('span').textContent=x.title;
+      w.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>act({do:['minimize','big','close'][i],h:x.h}));
+      w.onpointerdown=ev=>{if(!ev.target.closest('button'))act({do:'focus',h:x.h})};$('screen').append(w);open.set(x.h,w)}
+    w.style.display=x.min?'none':'';w.classList.toggle('big',!!x.big);if(x.active)w.style.zIndex=++z}});
+</script></body></html>

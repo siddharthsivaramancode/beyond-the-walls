@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crew v2</title>
+<style>
+:root{--desk:#46544d;--ground:#1e2522;--line:#39433e;--text:#eef0ea;--dim:#a3ada6;--claude:#d87656;--px:2px;--gh:42px;--base:0px}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;min-height:560px;overflow:hidden;position:relative;background:var(--desk);color:var(--text);font:15px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0;text-align:left}
+:focus-visible{outline:2px solid var(--claude);outline-offset:3px}
+/* the day is the ground */
+#day{position:absolute;left:0;bottom:var(--base);height:42px;touch-action:none;background:var(--ground);display:flex;width:50%}
+#loose{width:128px;flex:none;padding:3px 12px;line-height:18px;border-right:1px solid var(--line);overflow:hidden;font-size:12px}
+#loose span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#loose .k{color:var(--dim)}
+#hours{position:relative;flex:1;margin:0 20px;display:block}
+#hours i{position:absolute;bottom:2px;transform:translateX(-50%);font-style:normal;font-size:11px;color:var(--dim)}
+#now{position:absolute;top:0;width:3px;height:100%;background:var(--claude);margin-left:-1px}
+.ev{position:absolute;max-width:150px;font-size:12px;line-height:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:3px solid var(--text);padding-left:6px}
+.ev.done{opacity:.45;text-decoration:line-through}
+/* critters */
+.m{position:absolute;left:0;bottom:var(--gh);z-index:3;width:calc(28*var(--px));height:calc(26*var(--px));transition:transform 0s linear}
+.m svg{width:100%;height:100%;display:block;overflow:visible}
+.m:hover svg,.m.on svg{animation:hop .34s steps(4)}
+@keyframes hop{50%{transform:translateY(calc(-3*var(--px)))}}
+.m .tag{position:absolute;bottom:calc(100% + 2px);left:50%;transform:translateX(-50%);white-space:nowrap;font-size:13px;font-weight:600;opacity:0}
+.m:hover .tag,.m:focus-visible .tag{opacity:1}
+.eye{animation:blink 6s steps(1) infinite;animation-delay:var(--d);transform-box:fill-box;transform-origin:50% 100%}
+@keyframes blink{0%,96%{transform:none}97%,99%{transform:scaleY(.25)}}
+.walk .l1{animation:leg .26s steps(1) infinite}.walk .l2{animation:leg .26s steps(1) -.13s infinite}
+@keyframes leg{0%{transform:translateY(-1px)}50%{transform:none}}
+.type .a1{animation:arm .3s steps(1) infinite}.type .a2{animation:arm .3s steps(1) -.15s infinite}
+@keyframes arm{0%{transform:translateY(1px)}50%{transform:translateY(-1px)}}
+.gl{opacity:0}.type .gl{animation:gl 1.2s steps(1) infinite}.type .gl+.gl{animation-delay:-.6s}
+@keyframes gl{0%{opacity:1}50%{opacity:0}}
+.m{cursor:grab;touch-action:none;user-select:none}.m svg{transform-origin:50% 100%}
+.held{cursor:grabbing;z-index:7}.held svg{transform-origin:50% 12%;animation:none!important}
+.held .l1{animation:kick .22s steps(1) infinite}.held .l2{animation:kick .22s steps(1) -.11s infinite}
+@keyframes kick{0%{transform:translate(-1px,1px)}50%{transform:translate(1px,0)}}
+.held .a1,.held .a2{transform:translateY(-3px)}
+.wing{animation:flap .28s steps(1) infinite;transform-origin:0 14px}
+.hl1{animation:hoof .24s steps(1) infinite}.hl2{animation:hoof .24s steps(1) -.12s infinite}.trot{animation:trot .24s steps(1) infinite}@keyframes hoof{0%{opacity:1}50%{opacity:0}}@keyframes trot{50%{transform:translateY(-1px)}}
+@keyframes flap{0%{transform:none}50%{transform:scaleY(-.6)}}
+#hint{font-size:13px;color:#b5b2a8}#hint:empty{display:none}
+/* on the real desktop, the page itself is see-through */
+.desk,.desk body{background:transparent;min-height:0}
+.desk .m .tag{background:#1a1a19;padding:1px 7px;border-radius:5px}
+/* speech bubble */
+#say{position:absolute;z-index:8;width:min(440px,calc(100vw - 24px));background:#30302e;color:#faf9f5;border:1px solid rgba(250,249,245,.14);border-radius:20px;padding:16px 12px 12px 18px;box-shadow:0 4px 20px rgba(0,0,0,.22)}
+#say label{display:block;font:17px/1.5 "Anthropic Serif",Georgia,"Times New Roman",serif;margin:0 8px 12px 0;max-height:40vh;overflow:auto;overflow-wrap:anywhere}
+#say textarea{display:block;width:100%;resize:none;border:0;outline:0;background:none;color:inherit;font:16px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;padding:0 8px 0 0;max-height:180px}
+#say textarea::placeholder{color:#a6a39a}
+#say:focus-within{border-color:rgba(250,249,245,.28)}
+.bar{display:flex;align-items:center;gap:10px;margin-top:10px;min-height:34px}
+#send{margin-left:auto;flex:none;width:34px;height:34px;border-radius:10px;background:#c6613f;display:grid;place-items:center}
+#send:hover{background:#d97757}#send:disabled{opacity:.45;cursor:default}
+.top{display:flex;gap:12px;align-items:flex-start}
+#icon{flex:none;width:34px;height:32px;margin-top:-3px}
+#icon svg{width:100%;height:100%;display:block}
+#icon .gl{display:none}
+/* Claude Code terminal */
+#cc{position:absolute;z-index:3;background:#1a1a19;color:#e9e7df;border:1px solid var(--claude);border-radius:8px;padding:16px 18px 12px;font:14px/1.5 "Cascadia Mono","Cascadia Code",Consolas,monospace}
+#cc{touch-action:none}#cc,#cc .logo{cursor:grab}#cc textarea{cursor:text;touch-action:auto}.moving,.moving *{cursor:grabbing!important;user-select:none}
+#cc .logo{display:flex;gap:20px;align-items:center}
+#cc .logo svg{display:block;height:58px;width:auto}
+#folder{font:inherit;color:#a6a39a;margin:12px 0 10px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+#folder:hover{color:#e9e7df;text-decoration:underline}
+#cc .ask{display:flex;gap:10px;border:solid #4a4944;border-width:1px 0;padding:8px 0}
+#cc .ask:focus-within{border-color:#8a877d}
+#cc textarea{flex:1;min-width:0;resize:none;border:0;outline:0;background:none;color:inherit;font:inherit;padding:0;max-height:126px;caret-color:var(--claude)}
+#cc textarea::placeholder{color:#8a877d}
+#cchint{margin:8px 0 0;font-size:12px;color:#a6a39a;min-height:18px}
+#say[hidden],#week[hidden]{display:none}
+/* upcoming list */
+#week{position:absolute;z-index:5;left:16px;bottom:calc(var(--gh) + 76px);width:min(340px,calc(100vw - 32px));max-height:calc(100% - var(--gh) - 92px);overflow:auto;background:var(--ground);padding:18px 20px;border-radius:6px}
+#week h2{font-size:15px;font-weight:600;margin:16px 0 2px;display:flex;gap:8px}
+#week h2:first-child{margin-top:0;font-size:20px}
+#week h2 small{font-size:inherit;font-weight:400;color:var(--dim)}
+.row{display:flex;gap:10px;align-items:center;padding:5px 0}
+.row label{display:flex;gap:10px;flex:1;min-width:0;align-items:center;overflow-wrap:anywhere}
+.row input{width:17px;height:17px;flex:none;accent-color:var(--claude);margin:0}
+.row time,.row button,.none{color:var(--dim);font-size:13px}
+.row.done span{text-decoration:line-through;color:var(--dim)}
+/* windows they work on */
+.win{position:absolute;z-index:2;width:min(300px,86vw);height:140px;background:#161a18;border-radius:6px 6px 0 0}
+.win header{background:#2a322e;padding:7px 12px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:6px 6px 0 0}
+.win p{margin:0;padding:8px 12px 0;color:var(--dim);font-size:14px}
+.win p:first-of-type{color:var(--text)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="crew"></div>
+<form id="say" hidden><div class="top"><span id="icon" aria-hidden="true"></span><label for="cmd" id="line"></label></div><textarea id="cmd" rows="1"></textarea>
+<div class="bar"><span id="hint" role="status"></span><button id="send" aria-label="Send"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 15V3M4 8l5-5 5 5"/></svg></button></div></form>
+<form id="cc" aria-label="Claude Code">
+<div class="logo" id="logo"></div>
+<button type="button" id="folder"></button>
+<div class="ask"><span aria-hidden="true">&gt;</span><textarea id="task" rows="1" aria-label="Task for Claude Code" placeholder="Fix the login page"></textarea></div>
+<p id="cchint" role="status"></p></form>
+<section id="week" hidden aria-label="Upcoming"></section>
+<button id="day" aria-label="Your day. Open upcoming days."><span id="loose"></span><span id="hours"></span></button>
+<script>
+if(/[?&]desktop\b/.test(location.search))document.documentElement.classList.add('desk');
+const $=id=>document.getElementById(id);
+// The Claude critter: 12 x 8 blocks measured from the screenshot, drawn at 2 units per block, offset (2,10).
+const C='#d87656',K='#000';
+const q=(x,y,w,h,c)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
+const bl=(x,y,w,h,c)=>q(2+x*2,10+y*2,w*2,h*2,c);
+const body=`<g class="l1">${bl(2,6,1,2,C)}${bl(7,6,1,2,C)}</g><g class="l2">${bl(4,6,1,2,C)}${bl(9,6,1,2,C)}</g>
+<g class="a1">${bl(0,2,2,2,C)}</g><g class="a2">${bl(10,2,2,2,C)}</g>${bl(2,0,8,6,C)}<g class="eye">${bl(3,1,1,1,K)}${bl(8,1,1,1,K)}</g>`;
+// Hair and props as pixel runs: "row:from-to,from-to" per color.
+const art=(runs,c)=>runs.trim().split(/\s+/).map(r=>{const[y,s]=r.split(':');return s.split(',').map(p=>{const[a,b=a]=p.split('-').map(Number);return q(a,+y,b-a+1,1,c)}).join('')}).join('');
+const crew=[
+['Eren','What are we building?',[
+ ['4:10-17 5:8-19 6:7-20 7:6-21 8:5-22 9:5-22 10:5-11,16-22 11:5-6,11,21-22 12:4-6,11,21-23 13:4-6,21-23 14:4-6,21-23 15:4-6,21-23 16:4-6,21-23 17:4-6,21-23 18:4-6,21-23 19:4-5,22-23 20:4,23','#3a271d'],
+ ['9:13-14 10:11,16 13:6,21 14:6,21 15:6,21 16:6,21 17:6,21 18:6,21','#24170f'],['5:11-13 6:9-12 7:8-9','#5d4030']]],
+['Mikasa','What should I check?',[
+ ['5:9-18 6:7-20 7:6-21 8:5-22 9:5-22 10:5-22 11:5-6,11-16,21-22 12:5-6,13-14,21-22 13:5-6,13,21-22 14:5-6,21-22 15:5-6,21-22','#1b1c22'],['6:10-13 7:8-10','#41444f'],
+ ['17:5-22 18:4-23 20:16-19 21:16-19 22:16-19 23:16,18','#b5302f'],['19:5-22 20:15 21:15 22:15','#841f22']]],
+['Armin','What should we plan?',[
+ ['4:10-17 5:8-19 6:7-20 7:6-21 8:5-22 9:5-22 10:4-23 11:4-9,11-16,18-23 12:4-7,20-23 13:4-7,20-23 14:4-7,20-23 15:4-7,20-23 16:4-6,21-23','#e9c866'],
+ ['10:10,17 12:7,20 13:7,20 14:7,20 15:7,20 16:4-6,21-23','#c19a3f'],['5:11-14 6:9-13 7:8-10','#f8e6a6']]],
+['Levi','What needs cleaning up?',[
+ ['4:11-17 5:9-19 6:7-20 7:6-21 8:5-22 9:5-22 10:5-12,15-22 11:5-6,11,16,21-22 12:5-6,21-22 13:5,22','#1c1b20'],['9:13-14 10:12,15 13:6,21 14:6,21','#3b3538'],['5:11-13 6:9-12 7:8-9','#4b4c57'],
+ ['12:8-9,18-19','#a4553c'],['16:5-22 17:4-23 18:5-22 19:6-21','#3f6149'],['18:5-6,21-22 19:6-8,19-21','#2c4635'],
+ ['16:12-15 17:11-16 18:11-16 19:12-15 20:12-15 21:13-14','#f6f4ee'],['18:13 19:14 20:13,15 21:14','#cbc6b8']]],
+['Hange','What should I look into?',[
+ ['0:15,18,21 1:15-21 2:14-22 3:14-20,22 4:14-19','#6d4228'],['2:16-17 1:17','#96643f'],
+ ['5:10-18 6:8-19 7:7-20 8:6-21 9:5-22 10:5-6,12-15,21-22 11:4-5,13,22-23 12:4-5,22-23 13:4-5,22-23 14:4-5,22-23 15:5,22 16:4-5,22-23 17:4,23','#6d4228'],
+ ['9:13-14 10:13 14:5,22 16:5,22','#472917'],['6:10-12 7:8-10','#96643f'],['5:14-17','#c9b48a'],
+ ['10:7-10,17-20 11:6,11,16,21 12:6,11-16,21 13:6,11,16,21 14:7-10,17-20','#3d434a'],['11:7-10,17-20 12:7,10,17,20 13:7,10,17,20','#f7e6cb']]],
+['Jean','Who are we calling?',[
+ ['3:11-17 4:8-19 5:7-20 6:6-21 7:6-21 8:6-21 9:6-21 10:6-10,21 11:6','#b08a5b'],['9:5,22 10:5,21-22 11:5-6,21-22 12:5-6,21-22 13:5,22 14:5,22','#5a4330'],
+ ['4:11-14 5:9-12 6:8-10','#d6b483'],['5:16-17 6:14-15 7:12-13 6:18 7:17 8:17','#8a683f'],
+ ['19:12-15 20:13-14','#6b4a33']]],
+['Connie','Quick one? Go.',[
+ ['7:8-19 8:7-20 9:6-21 10:6,21 11:6,21','#8d8478'],['8:10,14,18 9:8,12,16,20','#746b60'],['10:7-10,17-20','#4e463d']]],
+['Sasha','Want to see the leads?',[
+ ['4:10-17 5:8-19 6:7-20 7:6-21 8:5-22 9:5-22 10:5-11,13-22 11:5-8,13-14,19-22 12:5-6,21-22 13:5-6,21-22 14:5,22','#7d4325'],
+ ['5:22-24 6:22-26 7:23-27 8:23-27 9:24-27 10:24-27 11:24-27 12:25-27 13:25-26 14:25','#7d4325'],['6:21 7:22','#c9b48a'],['10:12 11:12 8:23 9:24 10:24 11:24','#572b15'],['5:11-13 6:9-12 6:24','#aa6a40'],
+ ['12:1-3 13:0-4 14:0-4 15:0-4 16:1-3','#c9a063'],['13:1 15:3','#8f6a37'],['13:2-3','#e3c48e']]],
+['Falco','Want to hear your mail?',[
+ ['3:14-17 4:10-19 5:8-20 6:7-21 7:6-21 8:6-21 9:6-22 10:9-13,15-22 11:12,15-16,21-22 12:21','#d3b67f'],['9:6 10:6-7 11:6 12:6 13:6,21','#9c8151'],['4:13-16 5:11-14 6:9-11','#eedbb0'],
+ ['13:22-27 14:22-27 15:22-27 16:22-27 17:22-27','#faf8f2'],['13:22,27 14:23,26 15:24-25','#b9b4a6']]],
+['Gabi','Anything you need to be reminded of today, Sid?',[
+ ['2:12-15 3:11-16 4:11-16 6:8-19 7:6-21 8:5-22 9:5-22 10:5-8,10-17,19-22 11:5-7,12-16,20-22 12:5-6,14-15,21-22 13:5-6,21-22 14:5-6,21-22 15:5,22 16:5,22','#4b2c1e'],
+ ['5:11-16 10:9,18 11:12 13:6,21 14:6,21','#2f1a11'],['3:12-13 6:10-13 7:8-10','#754a34'],
+ ['12:2 13:1-3 14:1-3 15:0-4','#efc04a'],['16:2 14:3 13:3','#a3761c']]],
+['Erwin','Ready to look over the pitches?',[
+ ['4:9-18 5:7-20 6:6-21 7:6-21 8:5-22 9:5-13,18-22 10:5-9,21-22','#e0bd62'],['9:5,22 10:5,22 11:5,22 12:5,22','#a5843c'],['5:10-14 6:8-12 7:7-9','#f6df9b'],['7:15-17 8:13-15 9:12-13','#b8944a'],
+ ['11:7-10,17-20','#8a6a2c'],['16:5-22 17:4-23 18:5-22 19:6-21','#3f6149'],['18:5-6,21-22 19:6-8,19-21','#2c4635'],['16:12-15 17:12-15 18:13-14','#f6f4ee'],['17:13-14','#3fa58d']]]
+];
+const glit=['0:24 1:23-25 2:24 6:1 7:0-2 8:1','2:3 3:2-4 4:3 8:26 9:25-27 10:26'].map(g=>`<g class="gl">${art(g,'#ffe9a8')}</g>`).join('');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let px=2,GH=42;const mates=[];
+crew.forEach(([name,line,hair],i)=>{
+  const el=document.createElement('button');el.className='m';el.style.setProperty('--d',-i*1.3+'s');el.setAttribute('aria-label','Talk to '+name);
+  el.innerHTML=`<svg viewBox="0 0 28 26" shape-rendering="crispEdges" aria-hidden="true">${body}${hair.map(h=>art(...h)).join('')}${glit}</svg><span class="tag">${name}</span>`;
+  const m={name,line,el,x:0,y:0,busy:false,i};el.onclick=()=>m.busy||m.dragged||talk(m);mates.push(m);$('crew').append(el);
+});
+// They stand along the bottom, on the left half of the screen.
+let CW=700,X0=0;
+const homeX=m=>X0+CW*(m.i+.5)/crew.length-14*px,homeY=()=>0,inStrip=x=>Math.max(X0+4,Math.min(X0+CW-28*px-4,x));
+async function goHome(m){if(m.y)await land(m);await walk(m,homeX(m))}
+// On the desktop the crew stands on the Wall in the picture, so the ground follows its top edge
+const RIDGE=[[640,213],[740,208],[790,200],[890,191],[990,180],[1090,170],[1190,160],[1240,152],[1290,144],[1390,133],[1490,127],[1536,124]],MIDWALL=160;
+const slope=x=>{if(!SHELL)return 0;x+=14*px;let i=1;while(i<RIDGE.length-1&&RIDGE[i][0]<x)i++;const[a,b]=[RIDGE[i-1],RIDGE[i]],p=Math.max(0,Math.min(1,(x-a[0])/(b[0]-a[0])));return a[1]+(b[1]-a[1])*p-MIDWALL};
+function put(m,x,y,ms=0,ease='linear'){m.x=x;m.y=y;m.el.style.transitionTimingFunction=ease;m.el.style.transitionDuration=(calm?0:ms)+'ms';m.el.style.transform=`translate(${Math.round(x)}px,${Math.round(slope(x)-y)}px)`;return wait(calm?0:ms)}
+async function walk(m,x){m.el.classList.add('walk');for(let n=SHELL?Math.ceil(Math.abs(x-m.x)/50):1;n>0;n--){const to=m.x+(x-m.x)/n;await put(m,to,m.y,Math.abs(to-m.x)*1.8)}m.el.classList.remove('walk')}
+// Where you put things. Saved, and kept on screen if the window changes size.
+// As a wallpaper the page runs behind the taskbar, so stay above it
+const SHELL=/[?&]shell\b/.test(location.search),WALL=/[?&]wallpaper\b/.test(location.search),BAR=WALL?Math.max(0,screen.height-screen.availHeight):0;
+let spots={};try{spots=JSON.parse(localStorage.getItem('crew-spots'))||{}}catch{}
+const fitIn=(v,max)=>Math.round(Math.max(0,Math.min(max,v)));
+function layout(){
+  CW=SHELL?innerWidth-662:Math.max(innerWidth/2,Math.min(innerWidth,600));
+  const c=$('cc'),a=(!SHELL&&spots.day)||{x:WALL||SHELL?innerWidth-CW:0,b:SHELL?innerHeight-MIDWALL:0},room=innerWidth-CW-32,beside=room>=330;
+  X0=fitIn(a.x,innerWidth-CW);const base=Math.max(BAR,fitIn(a.b,innerHeight-42-26*px-20));GH=(SHELL?0:42)+base;
+  document.documentElement.style.setProperty('--gh',GH+'px');document.documentElement.style.setProperty('--base',base+'px');
+  $('day').style.left=X0+'px';$('day').style.width=CW+'px';
+  // Until you move it, the terminal sits beside the crew, or above them on a narrow screen.
+  c.style.width=(SHELL?440:beside?Math.min(560,room):Math.min(460,innerWidth-32))+'px';
+  // As a wallpaper, the crew keeps clear of the icons on the left, with the terminal near the top right.
+  const t=spots[SHELL?'cc2':'cc']||{x:SHELL?innerWidth*.385:innerWidth-c.offsetWidth-16,b:SHELL?96:WALL?innerHeight-c.offsetHeight-120:beside?16:42+26*px+34};
+  c.style.left=fitIn(t.x,innerWidth-c.offsetWidth)+'px';c.style.bottom=Math.max(BAR,fitIn(t.b,innerHeight-c.offsetHeight))+'px';
+  const w=$('week').style,low=GH<innerHeight*.55;
+  w.left=Math.min(X0+16,innerWidth-356)+'px';w.bottom=low?'':'auto';w.top=low?'':innerHeight-GH+54+'px';w.maxHeight=low?'':GH-42-24+'px';
+  mates.forEach(m=>m.busy||put(m,homeX(m),0,0));hush();draw()}
+// Drag the day strip to move the crew, or any empty part of the terminal to move it
+function movable(el,key){
+  let from=null,moved=false;
+  el.addEventListener('pointerdown',e=>{moved=false;if(e.button||e.target.closest('textarea,input,label'))return;
+    const r=el.getBoundingClientRect();from={x:e.clientX,y:e.clientY,l:r.left,b:innerHeight-r.bottom}});
+  // Listen on the whole window, so a fast flick can't escape a thin strip
+  addEventListener('pointermove',e=>{if(!from)return;if(!WALL&&!(e.buttons&1))return end(); /* Lively never reports held buttons */const dx=e.clientX-from.x,dy=e.clientY-from.y;
+    if(!moved){if(Math.hypot(dx,dy)<6)return;moved=true;try{el.setPointerCapture(e.pointerId)}catch{}el.classList.add('moving')}
+    spots[key]={x:from.l+dx,b:from.b-dy};layout()});
+  const end=()=>{if(!from)return;if(moved){const r=el.getBoundingClientRect();spots[key]={x:r.left,b:innerHeight-r.bottom};try{localStorage.setItem('crew-spots',JSON.stringify(spots))}catch{}if(DESK)keep(SHELL?'spots':'wall',spots);}
+    from=null;el.classList.remove('moving')};
+  addEventListener('pointerup',end);addEventListener('pointercancel',end);
+  // Letting go after a drag shouldn't count as a click
+  el.addEventListener('click',e=>{if(moved){e.preventDefault();e.stopPropagation();moved=false}},true);
+}
+movable($('day'),'day');movable($('cc'),SHELL?'cc2':'cc');
+// talking
+let who=null;
+function place(){
+  if(!who)return;const s=$('say');
+  s.style.left=Math.max(12,Math.min(innerWidth-s.offsetWidth-12,who.x+14*px-60))+'px';const up=GH+who.y-slope(who.x)+26*px+14;s.style.bottom=(up+s.offsetHeight<innerHeight-8?up:Math.max(12,GH-42-s.offsetHeight-12))+'px';
+}
+const grow=()=>{const c=$('cmd');c.style.height='auto';c.style.height=c.scrollHeight+'px';$('send').disabled=!c.value.trim();place()};
+function talk(m,line=m.line){
+  hush();who=m;m.el.classList.add('on');$('line').textContent=line;$('say').hidden=false;$('icon').innerHTML=`<svg viewBox="0 0 28 26" shape-rendering="crispEdges">${m.base}</svg>`;
+  $('hint').textContent=m.offline||'Best at '+JOBS[m.name];
+  $('cmd').value='';$('cmd').placeholder=`Ask ${m.name} anything`;grow();$('cmd').focus({preventScroll:true});
+}
+function hush(){who?.el.classList.remove('on');who=null;$('say').hidden=true}
+$('cmd').oninput=grow;
+$('cmd').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('say').requestSubmit()}};
+// The Claude Code terminal: type a task, pick a folder, and it opens for real in that folder
+const FONT={C:'####|#...|#...|#...|####',L:'#...|#...|#...|#...|####',A:'.##.|#..#|####|#..#|#..#',U:'#..#|#..#|#..#|#..#|####',D:'###.|#..#|#..#|#..#|###.',E:'####|#...|###.|#...|####',O:'####|#..#|#..#|#..#|####'};
+const word=(w,y,c,d=0)=>[...w].map((l,i)=>FONT[l].split('|').map((r,j)=>[...r].map((b,k)=>b==='#'?q(i*5+k+d,y+j+d,1.02,1.02,c):'').join('')).join('')).join('');
+$('logo').innerHTML=`<svg viewBox="2 10 24 16" shape-rendering="crispEdges" aria-hidden="true">${body}</svg><svg viewBox="0 0 30 11.6" role="img" aria-label="Claude Code">${word('CLAUDE',0,'#7d3f2b',.4)+word('CODE',6,'#7d3f2b',.4)+word('CLAUDE',0,C)+word('CODE',6,C)}</svg>`;
+let folder='';try{folder=localStorage.getItem('crew-folder')||''}catch{}
+const showFolder=()=>{$('folder').textContent=folder||'Choose a folder';$('folder').title=folder?'Change folder':''};showFolder();
+const post=async(url,data)=>{const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)}),j=await r.json();if(!r.ok)throw Error(j.error);return j};
+const tell=t=>$('cchint').textContent=t,REST='Enter opens it in a real terminal';tell(REST);
+const setFolder=f=>{folder=f;try{localStorage.setItem('crew-folder',folder)}catch{}keep('folder',folder);showFolder()};
+// Opens File Explorer on the wider side of the Code box. What you drag onto the box is what it uses.
+async function pickFolder(){
+  const b=($('work')||$('cc')).getBoundingClientRect(),k=devicePixelRatio,left=b.left-24,right=innerWidth-b.right-24,w=Math.min(1000,Math.max(left,right)),h=Math.min(640,innerHeight-110);
+  tell('Opening File Explorer');
+  try{await post('/explore',{folder,room:[right>=left?b.right+12:b.left-12-w,Math.max(24,(innerHeight-70-h)/2),w,h].map(v=>v*k)});tell('Drag a folder or a file here')}
+  catch{tell("File Explorer didn't open")}
+  return false;
+}
+$('folder').onclick=pickFolder;
+const fit=()=>{const t=$('task');t.style.height='auto';t.style.height=t.scrollHeight+'px'};
+$('task').oninput=fit;
+$('task').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('cc').requestSubmit()}};
+let opening=false;
+$('cc').onsubmit=async e=>{e.preventDefault();const t=$('task').value.trim();if(!t||opening)return;opening=true;
+  try{if(folder||await pickFolder()){tell('Opening Claude Code');await post('/open',{folder,text:t});note('Claude Code','opened in '+folder+' to: '+t);$('task').value='';fit();tell('Opened in a new terminal window')}}
+  catch(x){tell(x.message==='nofolder'?"That folder isn't there anymore. Choose another one.":"Claude Code didn't open")}
+  opening=false};
+// What everyone has been up to, so each of them knows
+const news=[];
+function note(name,what){news.push({who:name,did:what.slice(0,200),at:new Date().toLocaleTimeString('en',{hour:'numeric',minute:'2-digit'})});if(news.length>15)news.shift()}
+addEventListener('keydown',e=>{if(e.key==='Escape'){hush();$('week').hidden=true}});
+addEventListener('pointerdown',e=>{if(!e.target.closest('#say,.m'))hush()});
+$('say').onsubmit=e=>{e.preventDefault();const t=$('cmd').value.trim();if(!t||!who||who.thinking)return;converse(who,t)};
+const JOBS={Eren:'building your main project',Mikasa:'code review',Armin:'planning',Levi:'cleanup',Hange:'research',Jean:'sales calls',Connie:'quick fixes',Sasha:'finding leads',Falco:'email',Gabi:'reminders and calendar',Erwin:'pitches'};
+async function converse(m,t){
+  m.log??=[];m.thinking=true;$('line').textContent='Thinking...';$('cmd').value='';grow();
+  const now=new Date(),reminders=Object.entries(days).filter(([d])=>d>=iso(at(0))).flatMap(([day,l])=>l.map(e=>({text:e.s,day,time:e.t===null?'':clock(e.t),done:e.done})));
+  let r;
+  try{
+    const res=await fetch('/ask',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:m.name,job:JOBS[m.name],text:t,history:m.log.slice(-10),reminders,recent:news,now:now.toString(),today:iso(at(0))})});
+    const j=await res.json();if(!res.ok)throw Error(j.error);r=j;m.offline='';
+  }catch(e){m.offline=e.message==='tired'?'Claude is out of usage, so OpenCode or Qwen does the jobs.':"I can't reach Claude, so OpenCode or Qwen does the jobs.";r=basic(m,t)}
+  m.thinking=false;m.log.push({sid:t},{you:r.reply});
+  const here=who===m||(!who&&!m.held&&(!m.busy||m.wandering)),first=r.items?.[0];
+  if(r.action==='add')r.items.forEach(i=>{addItem(i);note(m.name,'added a reminder: '+i.text)});
+  if(r.action==='done'||r.action==='remove')r.items.forEach(i=>{const l=days[i.day]||[],n=l.findIndex(e=>e.s.toLowerCase()===i.text.toLowerCase());if(n<0)return;if(r.action==='done')l[n].done=true;else l.splice(n,1);save();draw()});
+  if(!here)return;
+  talk(m,r.reply);
+  if(r.action==='close'){await wait(1500);if(who===m&&!$('cmd').value)hush()}
+  if(r.action==='move'){await wait(700);if(who===m&&!m.busy)perform(m)}
+  if(r.action==='work'&&first){await wait(700);if(who===m&&!m.busy){hush();work(m,first.text)}}
+}
+function addItem(i){
+  if(!i.text||!/^\d{4}-\d\d-\d\d$/.test(i.day))return;const c=/^(\d\d):(\d\d)$/.exec(i.time||'');
+  (days[i.day]??=[]).push({s:i.text.slice(0,200),t:c?+c[1]*60+ +c[2]:null,done:false});days[i.day].sort((a,b)=>(a.t??-1)-(b.t??-1));save();draw();
+}
+// Simple manners for when Claude can't be reached
+function basic(m,t){
+  const s=t.toLowerCase().replace(/[^a-z0-9:' ]/g,'').trim(),say=(reply,action='none',items=[])=>({reply,action,items}),job=m.pending;m.pending=null;
+  if(job&&/^(yes|yeah|yep|yup|sure|ok|okay|please|do it)\b/.test(s))return say(remember(job));
+  if(/^(no|nah|nope|no thanks|no thank you|nothing|nothing today|not today|not now|stop|nevermind|never mind|cancel|bye|im good|i'm good|thats all|that's all)$/.test(s))return say("Okay. I'm here if you need me.",'close');
+  if(/^(hi+|hey+|hello|yo|sup|whats up|what's up|good (morning|afternoon|evening))( gabi| there| eren| [a-z]+)?$/.test(s))return say('Hi, Sid.');
+  if(/^(thanks|thank you|thx|ty)\b/.test(s))return say('Anytime.','close');
+  if(/\b(transform|titan|your move|signature move|do your thing)\b/.test(s))return say('Watch this.','move');
+  if(m.name!=='Gabi'&&!/^(please )?(can you )?remind me\b/i.test(t))return say('On it.','work',[{text:t,day:'',time:''}]);
+  if(/\?$/.test(t)||/^(what|when|do i|how|who|why|where|can you|are you)\b/.test(s)){const l=(days[iso(at(0))]||[]).filter(e=>!e.done);return say(l.length?'Left today: '+l.map(e=>e.s+(e.t===null?'':' at '+clock(e.t))).join(', ')+'.':'Nothing left today.')}
+  const clean=t.replace(/^(please )?(can you )?(remind me( to)?|add|i need to|i have to|i gotta|remember to)\s+/i,'');
+  if(clean!==t||/\b(today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d{1,2}(:\d\d)?\s*(am|pm)|at \d{1,2})\b/i.test(t))return say(remember(clean));
+  m.pending=t;return say(`Should I put \u201c${t}\u201d on today's list?`);
+}
+// working: walk over, climb the window, sit on its title bar
+const slots=[null,null],cards=new Map();   // job number: its card
+const TOOL={claude:'Claude',opencode:'OpenCode',qwen:'Qwen on this PC'};
+async function work(m,text){
+  if(slots.every(Boolean)){talk(m,'Both desks are taken. Close a finished job first.');return}
+  let j;try{j=await post('/job',{name:m.name,job:JOBS[m.name],text})}
+  catch(e){talk(m,e.message==='busy'?'Two jobs are already running. Ask me again when one is done.':e.message==='nofolder'?"My work folder isn't there anymore. Choose another one in the Code box.":"I couldn't start that. Try again in a moment.");return}
+  note(m.name,'started a job: '+text);sit(m,j);
+}
+// Carries each file along the top edge of the File Explorer window and drops it in
+const paper=q(9,1,10,9,'#f7f3e6')+q(11,3,6,1,'#9aa69f')+q(11,5,6,1,'#9aa69f')+q(11,7,4,1,'#9aa69f');
+async function carry(card){
+  if(card.carrying||!card.up||!card.ready)return;card.carrying=true;const m=card.m,[l,,w]=card.win;
+  while(card.up&&card.drops<card.j.tidy.moved){card.drops=card.j.tidy.moved;wear(m,paper);m.el.classList.remove('type');m.el.classList.add('walk');
+    const to=l+30+Math.random()*(w-60-28*px),y=x=>card.y-slope(card.mx)+slope(x);await put(m,to,y(to),Math.min(420,120+Math.abs(to-m.x)*1.2));m.el.classList.remove('walk');
+    const g=m.svg.querySelector('.worn');if(g){await Promise.race([g.animate([{transform:'none'},{transform:'translateY(26px)',opacity:0}],{duration:200,easing:'steps(5)'}).finished.catch(()=>{}),wait(260)]);g.remove()}}
+  m.svg.querySelectorAll('.worn').forEach(g=>g.remove());card.carrying=false}
+// Types out what is being written right now, a bit at a time
+function typeOut(el,l){clearInterval(el.t);el.hidden=!l;if(!l)return;const head=l.name+'\n',t=l.text||'';let n=l.kind==='write'?0:t.length;const step=Math.max(3,Math.ceil(t.length/160));
+  const draw=()=>{el.textContent=head+t.slice(0,n);el.scrollTop=el.scrollHeight};draw();if(n<t.length)el.t=setInterval(()=>{n=Math.min(t.length,n+step);draw();if(n>=t.length)clearInterval(el.t)},40)}
+// The emptiest place for a card that a critter can still reach
+function roomFor(w){
+  const W=w.offsetWidth,H=300,b=innerHeight-132,busy=[...document.querySelectorAll('[data-w],.win')].filter(e=>e!==w&&e.offsetHeight).map(e=>e.getBoundingClientRect());let best=innerWidth/2,least=1e9;
+  for(let c=Math.max(W/2+12,X0+24*px-W/2+40);c<=innerWidth-W/2-12;c+=16){const over=busy.reduce((n,r)=>n+Math.max(0,Math.min(r.right+10,c+W/2)-Math.max(r.left-10,c-W/2))*Math.max(0,Math.min(r.bottom,b)-Math.max(r.top,b-H)),0)+Math.abs(c-innerWidth/2);if(over<least){least=over;best=c}}
+  return best;
+}
+// Walk over, climb the card and work on its edge until the job is really finished
+async function sit(m,j){
+  if(cards.has(j.id))return;const use=CW>=640?[0,1]:[0],n=use.find(i=>!slots[i]);if(n===undefined)return;slots[n]=j.id;
+  const w=document.createElement('section');w.className='win job';w.setAttribute('role','status');w.innerHTML='<header><span></span><button type="button"></button></header><p></p><p></p><pre class="live" hidden></pre><div class="res"></div><footer></footer>';
+  w.querySelector('header span').textContent=m.name;w.children[1].textContent=j.text;document.body.append(w);const card={w,m,n,j,up:false};cards.set(j.id,card);
+  w.querySelector('header button').onclick=()=>{post('/job-end',{id:j.id}).catch(()=>{});shut(card)};
+  const k=devicePixelRatio,win=j.room?.map(v=>v/k);card.win=win;
+  const cx=win?Math.min(innerWidth-w.offsetWidth/2-12,win[0]+win[2]+12+w.offsetWidth/2):SHELL?roomFor(w):X0+CW*(CW>=640?[.36,.64][n]:.5),mx=win?win[0]+win[2]*.5:Math.max(X0+20*px,Math.min(X0+CW-20*px,cx-14*px));w.style.left=Math.round(cx-w.offsetWidth/2)+'px';w.style.bottom=(SHELL?132:26*px+56)+'px';if(win){w.style.bottom='auto';w.style.top=win[1]+'px'}showJob(j);
+  if(j.state!=='working'||m.busy)return;
+  m.busy=true;card.up=true;await land(m);await walk(m,mx);m.el.classList.add('walk');const top=()=>innerHeight-(win?win[1]:w.getBoundingClientRect().top);card.y=top()-GH+slope(mx);await put(m,m.x,card.y,700);m.el.classList.remove('walk');
+  card.mx=mx;card.ready=true;card.drops??=0;if(card.j.state==='working'&&!card.gone){m.el.classList.add('type');if(win)carry(card)}else rest(card);
+}
+async function rest(card){if(!card.up)return;while(card.carrying)await wait(100);if(!card.up)return;card.up=false;const m=card.m;m.el.classList.remove('type');await goHome(m);m.busy=false}
+function shut(card){card.gone=true;clearInterval(card.w.querySelector('.live').t);card.w.remove();cards.delete(card.j.id);slots[card.n]=null;if(card.ready)rest(card)}
+function showJob(j){const card=cards.get(j.id);if(!card)return;const was=card.j.state;card.j=j;const w=card.w,on=j.state==='working',x=w.querySelector('header button'),f=w.querySelector('footer'),switched=j.tried?.length?j.tried.join('. ')+'. ':'';
+  x.textContent=on?'Stop':'Close';w.classList.toggle('over',!on);
+  w.children[2].textContent=on?`${switched}${j.with?TOOL[j.with]+': ':''}${j.step}`:j.state==='done'?`${switched}Done by ${TOOL[j.with]}`:`${switched||''}Nothing could finish this one.`;
+  w.querySelector('.res').textContent=on?'':j.result||'';const scr=w.querySelector('.live'),lk=on&&j.live?JSON.stringify(j.live):'';if(lk!==card.lk){card.lk=lk;typeOut(scr,on?j.live:null)}if(on&&j.tidy&&card.win)carry(card);if(j.shut&&card.win&&card.ready)rest(card);
+  const act=(t,url)=>{const e=document.createElement('button');e.type='button';e.textContent=t;e.onclick=()=>{e.disabled=true;post(url,{id:j.id}).catch(()=>{w.children[2].textContent="That didn't work. Try again."}).finally(()=>e.disabled=false)};return e};
+  const b=(t,how)=>{const e=document.createElement('button');e.type='button';e.textContent=t;e.onclick=()=>post('/job-open',{id:j.id,with:how}).catch(()=>{w.children[2].textContent="That didn't open."});return e};
+  f.replaceChildren(...on?[]:j.tidy?(j.undo?[act('Undo','/job-undo')]:[]):[...(j.made?[act('Show me','/job-show')]:[]),...(j.state==='done'&&j.with!=='qwen'?[b('Keep going','')]:[]),b('Try in Freebuff','freebuff')]);
+  if(was==='working'&&!on){note(card.m.name,(j.state==='done'?'finished a job: ':'could not finish a job: ')+j.text);if(card.ready)rest(card)}}
+// A job can also come from one of your Claude chats. The critter goes to work on it just the same
+window.crewJob=j=>{if(cards.has(j.id))return showJob(j);const m=j.state==='working'&&mates.find(m=>m.name===j.name);if(m)sit(m,j)};
+// the calendar, saved in this browser
+const KEY='crew-days';let days={};try{days=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
+const keep=(k,v)=>{if(synced)post('/state',{[k]:v}).catch(()=>{})};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(days))}catch{}keep('days',days)};
+// state.json is the real copy, shared by the desktop app and the browser
+const DESK=/[?&](desktop|wallpaper|shell)\b/.test(location.search);let synced=false,asked='',ver;
+async function sync(){
+  try{const r=await fetch('/state');if(!r.ok)return;const j=await r.json(),first=!synced;synced=true;asked=j.asked||'';
+    if(SHELL)window.deskState?.(j);
+    if(WALL||SHELL){if(ver&&j.v!==ver&&!who&&!$('task').value&&!document.activeElement?.matches('input,textarea')&&!window.focusing&&!document.querySelector('.win'))return location.reload();ver=j.v}
+    if(j.days)days=j.days;else if(first)save();
+    if(j.folder){folder=j.folder;showFolder()}else if(first&&folder)keep('folder',folder);
+    if(first&&DESK&&(SHELL?j.spots:j.wall)){spots=SHELL?j.spots:j.wall;layout()}else draw()}catch{}
+}
+addEventListener('focus',sync);
+const at=n=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+n);return d};
+const iso=d=>[d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-');
+const clock=t=>`${Math.floor(t/60)%12||12}${t%60?':'+String(t%60).padStart(2,'0'):''}${t<720?'am':'pm'}`;
+const WD=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
+function remember(s){
+  let off=0,t=null,m;const cut=x=>s=s.replace(x,' ');
+  if(m=s.match(/\btomorrow\b/i)){off=1;cut(m[0])}else if(m=s.match(/\btoday\b/i))cut(m[0]);
+  else if(m=s.match(new RegExp(`\\b(?:on )?(${WD.join('|')})\\b`,'i'))){off=(WD.indexOf(m[1].toLowerCase())-new Date().getDay()+7)%7;cut(m[0])}
+  m=s.match(/\b(?:at )?(\d{1,2})(?::([0-5]\d))?\s*(am|pm)\b/i)||s.match(/\bat (\d{1,2})(?::([0-5]\d))?\b/i);
+  if(m&&+m[1]>0&&+m[1]<13){const h=+m[1]%12,pm=m[3]?/pm/i.test(m[3]):(h<8);t=(h+(pm?12:0))*60+ +(m[2]||0);cut(m[0])}
+  s=s.replace(/\s+/g,' ').trim()||'Reminder';
+  const k=iso(at(off));(days[k]??=[]).push({s,t,done:false});days[k].sort((a,b)=>(a.t??-1)-(b.t??-1));save();draw();
+  return `Got it: ${s}, ${off===0?'today':off===1?'tomorrow':at(off).toLocaleDateString('en',{weekday:'long'})}${t===null?'':' at '+clock(t)}.`;
+}
+const A=360,Z=1440,pct=t=>Math.max(0,Math.min(100,(t-A)/(Z-A)*100));
+function draw(){
+  const list=days[iso(at(0))]||[],free=list.filter(e=>e.t===null&&!e.done),h=$('hours'),d=new Date();
+  $('loose').innerHTML='<span class="k"></span><span></span>';
+  $('loose').children[0].textContent=at(0).toLocaleDateString('en',{weekday:'short',month:'short',day:'numeric'});
+  $('loose').children[1].textContent=free.length?free.map(e=>e.s).join(', '):list.some(e=>!e.done)?'':'All clear';
+  h.innerHTML=[6,9,12,15,18,21,24].map(n=>`<i style="left:${pct(n*60)}%">${clock(n*60%1440)}</i>`).join('')+`<span id="now" style="left:${pct(d.getHours()*60+d.getMinutes())}%"></span>`;
+  const ends=[-1],W=h.offsetWidth;
+  list.filter(e=>e.t!==null).forEach(e=>{const s=document.createElement('span');s.className='ev'+(e.done?' done':'');s.textContent=e.s;h.append(s);
+    const w=s.offsetWidth,x=Math.min(pct(e.t)/100*W,W-w);let r=ends.findIndex(v=>v<x);if(r<0){r=0;s.style.width='3px';s.style.padding=0}else ends[r]=x+w+8;
+    s.style.left=x+'px';s.style.top='3px'});
+  if(SHELL)window.deskDraw?.(list);
+  const wk=$('week');wk.replaceChildren();
+  for(let n=0;n<7;n++){const dt=at(n),k=iso(dt),its=days[k]||[];if(!its.length&&n)continue;
+    const t=document.createElement('h2');t.innerHTML=`${n===0?'Today':n===1?'Tomorrow':dt.toLocaleDateString('en',{weekday:'long'})} <small>${dt.toLocaleDateString('en',{month:'short',day:'numeric'})}</small>`;wk.append(t);
+    if(!its.length)wk.insertAdjacentHTML('beforeend','<p class="none">Nothing yet. Tell Gabi what you need to do.</p>');
+    its.forEach((e,i)=>{const r=document.createElement('div');r.className='row'+(e.done?' done':'');r.innerHTML='<label><input type="checkbox"><span></span></label><time></time><button>Remove</button>';
+      r.querySelector('span').textContent=e.s;r.querySelector('time').textContent=e.t===null?'':clock(e.t);const c=r.querySelector('input');c.checked=e.done;
+      c.onchange=()=>{e.done=c.checked;save();draw()};r.querySelector('button').onclick=()=>{its.splice(i,1);save();draw()};wk.append(r)})}
+}
+$('day').onclick=()=>{hush();$('week').hidden=!$('week').hidden};
+addEventListener('resize',layout);setInterval(()=>synced?sync():draw(),WALL||SHELL?15000:60000);layout();
+// In the desktop app, tell the window which spots are clickable so everything else passes through
+if(window.chrome?.webview){
+  let last;
+  setInterval(()=>{const k=devicePixelRatio,now=[...document.querySelectorAll('.m,#day,#cc,#say,#week,.win')].map(e=>e.getBoundingClientRect()).filter(b=>b.width).map(b=>[b.left,b.top,b.width,b.height].map(v=>Math.round(v*k)).join()).join(';');
+    if(now!==last)chrome.webview.postMessage(last=now)},120);
+}
+// Gabi checks in once a day
+sync().then(()=>setTimeout(()=>{const k=iso(at(0));let seen=asked;try{seen||=localStorage.getItem('crew-asked');localStorage.setItem('crew-asked',k)}catch{}
+  keep('asked',k);if(seen!==k&&!who)talk(mates[9],'Hey Sid, anything you need to be reminded of today?')},900));
+</script>
+<script src="crew-moves.js"></script>
+<script>
+if(SHELL){document.title='Crew Desktop';document.documentElement.classList.add('shell');document.head.insertAdjacentHTML('beforeend','<link rel="stylesheet" href="/desk.css">');document.head.append(Object.assign(document.createElement('script'),{src:'/desk.js'}))}
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+# Your personal data stays on this PC
+state.json
+sales/
+*.log
+*.tmp
+repos-cache.json
+last-tidy.json
+layout-before-tidy.json
+scene/your-wallpaper.webp
+scene/*.blend
+scene/*.blend1
+node_modules/
+__pycache__/

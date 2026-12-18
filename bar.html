@@ -1,0 +1,129 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Crew Bar</title>
+<style>
+*{box-sizing:border-box}
+:root{--d:1;--up:calc(46px*var(--d) + 12px)}
+body{--cut:"Bodoni MT Black","Bodoni MT",Georgia,serif;--clean:"Segoe UI Variable Text","Segoe UI",sans-serif;margin:0;height:100vh;overflow:clip;position:relative;background:#26332a;color:#f7f2e6;font:14px/1.35 var(--clean);user-select:none}
+/* The dock sits in the page's top left corner at its own size, because Edge can think the page is bigger than its window.
+   The window is exactly as big as what you see. It shows the piece of frosted picture that is behind it. */
+html{height:100%;overflow:clip}body{--W:100vw;--H:864px;background:linear-gradient(rgba(27,56,38,.66),rgba(22,46,32,.76)),url(/frost.webp) var(--bx,0) var(--by,0)/var(--W) var(--H) #17392c!important}
+body.night{background:linear-gradient(rgba(24,52,36,.72),rgba(16,38,27,.8)),url(/frost-night.webp) var(--bx,0) var(--by,0)/var(--W) var(--H) #0e2c28!important}
+body::after{content:"";position:absolute;inset:0;border-radius:8px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),inset 0 1px 0 rgba(255,255,255,.16);pointer-events:none}
+button,input{font:inherit;color:inherit;background:none;border:0;padding:0}button{cursor:pointer}
+:focus-visible{outline:2px solid #c8a25a;outline-offset:-2px}
+/* the dock: one row of equal squares. Drag it along the bottom, and use the minus and plus buttons to change its size */
+#bar{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:max-content;height:calc(46px*var(--d));cursor:grab;touch-action:none;white-space:nowrap}
+#row{zoom:var(--d);display:flex;align-items:center;gap:4px;height:46px;padding:0 16px 0 5px}
+#row button,#apps{flex:none}#apps{display:flex;gap:4px}
+#row button{height:38px;width:38px;border-radius:10px;display:grid;place-items:center;position:relative}
+#row button{transition:background .16s}#row button:hover{background:rgba(255,255,255,.13)}#row button:active{background:rgba(255,255,255,.2)}#apps img,#row svg{transition:transform .2s cubic-bezier(.2,.9,.3,1.3)}#apps button:hover img{transform:translateY(-2px) scale(1.1)}#row button:active img,#row button:active svg{transform:scale(.9)}.pane>*{animation:rise .2s cubic-bezier(.2,.8,.2,1)}@keyframes rise{from{opacity:0;transform:translateY(10px)}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}#row svg{display:block;pointer-events:none}
+#apps img{width:27px;height:27px;display:block;pointer-events:none}
+#apps .open::after{content:"";position:absolute;bottom:0;width:5px;height:3px;border-radius:2px;background:#dfe8d6}
+#apps .front{background:rgba(238,245,230,.2)}#apps .front::after{width:16px;background:#c8a25a}
+#row .txt{width:auto;padding:0 8px;font:500 13.5px/38px var(--clean);display:block;font-variant-numeric:tabular-nums}
+#grip{position:absolute;right:0;top:0;bottom:0;width:13px;cursor:grab;touch-action:none}#grip::after{content:"";position:absolute;right:5px;top:32%;bottom:32%;width:3px;border-radius:2px;background:rgba(238,245,230,.5)}
+#row button:disabled{opacity:.35;cursor:default;background:none}#pc{width:176px!important;text-align:center}#time{width:160px!important;text-align:center}#others b{position:absolute;right:1px;bottom:1px;font:700 13px/15px var(--cut);color:#f0d48e}
+.tiny #apps,.tiny #others,.tiny #pc,.tiny .tool{display:none!important}
+.pane{position:absolute;left:0;right:0;top:0;bottom:calc(46px*var(--d));overflow:hidden}
+.pane[hidden]{display:none!important}
+#widgets{padding:14px;display:grid;grid-template-columns:1fr 1fr;align-content:start}#widgets h2{grid-column:1/-1;font:400 17px/1.2 var(--cut);color:#e6cf98;margin:2px 6px 8px}#widgets label{display:flex;gap:10px;align-items:center;padding:6px;border-radius:10px;cursor:pointer}#widgets label:hover{background:rgba(238,245,230,.14)}#widgets input{accent-color:#c8a25a;width:17px;height:17px;margin:0}
+#menu{padding:16px;display:flex;flex-direction:column}
+#find{width:100%;height:40px;padding:0 12px;background:rgba(0,0,0,.35);border-radius:8px}#find::placeholder{color:#d5d0c2}
+#list{flex:1;overflow:auto;margin:10px 0;scrollbar-color:#8a877d transparent}
+#list h2{font:400 17px/1.2 var(--cut);color:#e6cf98;margin:12px 8px 4px}
+#list button{display:flex;align-items:center;gap:12px;width:100%;padding:6px 8px;border-radius:6px;text-align:left}
+#list button:hover,#list button.pick{background:rgba(255,246,223,.16)}
+#list img{width:24px;height:24px}#list span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#foot{display:flex;gap:6px}#foot button{padding:8px 12px;border-radius:8px;background:rgba(255,246,223,.12)}#foot button:hover{background:#5f8f4a}#foot{flex-wrap:wrap}#foot .sure,#foot .sure:hover{background:#c9602f}
+#ctx{padding:8px}#ctx button{display:block;width:100%;text-align:left;padding:8px 10px;border-radius:6px}#ctx button:hover{background:rgba(255,246,223,.16)}
+</style></head><body>
+<section id="menu" class="pane" hidden aria-label="Apps"><input id="find" placeholder="Search apps and desktop items" aria-label="Search apps and desktop items" autocomplete="off"><div id="list"></div>
+<div id="foot"><button data-do="lock">Lock</button><button data-key="start">Windows Start</button><button data-do="toggle">Back to Windows</button><button data-power="restart">Restart</button><button data-power="off">Shut down</button></div></section>
+<section id="ctx" class="pane" hidden></section><section id="widgets" class="pane" hidden aria-label="Widgets"></section>
+<nav id="bar" ><div id="row"><button id="start" aria-label="Apps" title="Apps"><svg width="24" height="24" viewBox="0 0 26 26" aria-hidden="true"><g fill="none" stroke="#c8a25a" stroke-width="3" stroke-linecap="round"><path d="M13 3v20M3 13h20M6 6l14 14M20 6 6 20"/></g></svg></button><div id="apps"></div><button id="others" aria-label="Other open windows" title="Other open windows"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 7V4h12v10h-3M3 7h13v11H3z"/></svg><b></b></button><button id="more" class="tool" aria-label="Widgets" title="Show or hide widgets"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6v6H4zM4 14h6v5H4zM14 4h5v6h-5zM16.5 13.5v6M13.5 16.5h6"/></svg></button><button id="tidy" class="tool" aria-label="Tidy up" title="Tidy up"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v15M8 6h10M8 11h6M8 16h9"/></svg></button><button class="tool" data-do="desktop" aria-label="Show the desktop" title="Show the desktop"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h16v11H3zM8 19h6"/></svg></button><button class="txt" id="pc" data-key="quick" title="Wi-Fi, sound and battery"></button><button class="txt" id="time" data-key="alerts" title="Notifications"></button><button id="less" class="tool" aria-label="Smaller dock" title="Smaller dock"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 11h12"/></svg></button><button id="plus" class="tool" aria-label="Bigger dock" title="Bigger dock"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 11h12M11 5v12"/></svg></button><button id="small" aria-label="Shrink the dock" title="Shrink the dock"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5l-6 6 6 6"/></svg></button></div><div id="grip" title="Drag to move the dock"></div></nav>
+<script>
+const $=id=>document.getElementById(id);
+const FULL=new URLSearchParams(location.search).get('full'),SW=FULL?1536:screen.width,SH=+FULL||screen.height,K=()=>parent!==window&&parent.fakeK||1;
+const act=b=>fetch('/shell',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)}).catch(()=>{});
+// Apps on the bar until you change them. Right-click anything to pin or unpin it.
+let pins=['Google Chrome','Liner','Spotify','Discord','Gmail','Claude','File Explorer','Terminal'],apps=[],wins=[],front=0,ctxFor=null;
+const EXE={Liner:'liner.exe',Spotify:'spotify.exe',Discord:'discord.exe',Claude:'claude.exe','File Explorer':'explorer.exe',Terminal:'windowsterminal.exe','Google Chrome':'chrome.exe'};
+const owns=(a,w)=>w.app?w.app===a.id||(a.name==='Google Chrome'&&w.exe==='chrome.exe'&&!w.app.includes('_crx_'))||(EXE[a.name]===w.exe&&w.exe!=='chrome.exe'):EXE[a.name]===w.exe;
+const pic=q=>{const i=new Image();i.alt='';i.src='/icon?'+q;return i};
+let others=[],drawn='',quiet=false;   // quiet: focus mode is hiding distractions
+function draw(){
+  const left=new Set(wins),items=pins.filter(n=>!quiet||!['Discord','Gmail'].includes(n)).map(n=>apps.find(a=>a.kind==='app'&&a.name===n)).filter(Boolean).map(a=>{const w=wins.filter(x=>left.has(x)&&owns(a,x));w.forEach(x=>left.delete(x));return{a,w,name:a.name}});
+  const more={};for(const w of quiet?[]:left)(more[w.app||w.path]??=[]).push(w);
+  // Windows of apps you haven't pinned share one button, so the dock never gets longer by itself
+  const rest=Object.values(more).map(w=>{const a=apps.find(x=>x.id&&x.id===w[0].app);return{a,w,name:a?a.name:w[0].title}});others=rest;$('others').disabled=!rest.length;$('others').lastChild.textContent=rest.length||'';$('others').classList.toggle('front',rest.some(t=>t.w.some(w=>w.h===front)));
+  const now=JSON.stringify([quiet,items.map(i=>[i.name,i.a?.i,i.w.map(w=>[w.h,w.title])]),front]);if(now===drawn)return;drawn=now;
+  $('apps').replaceChildren(...items.map(t=>{const b=document.createElement('button');b.title=t.w.length===1?t.w[0].title:t.name;b.setAttribute('aria-label',t.name);
+    b.className=(t.w.length?'open':'')+(t.w.some(w=>w.h===front)?' front':'');b.append(pic(t.a?'i='+t.a.i:'h='+t.w[0].h));
+    b.onclick=()=>{close();if(!t.w.length)return open(t.a);if(t.w.length>1)return ctx(b,t.w.map(w=>[w.title,()=>go(w)]));go(t.w[0])};
+    b.oncontextmenu=e=>{e.preventDefault();const p=pins.includes(t.name),o=[];if(t.a)o.push(['Open new window',()=>open(t.a)],[p?'Unpin':'Pin',()=>pin(t.name)]);if(t.w.length)o.push([t.w.length>1?'Close all windows':'Close window',()=>t.w.forEach(w=>act({do:'close',h:w.h}))]);ctx(b,o)};
+    return b}));sit()}
+const go=w=>act({do:w.h===front&&!w.min?'minimize':'focus',h:w.h}),open=a=>act({do:'open',i:a.i,name:a.name});
+function pin(n){pins=pins.includes(n)?pins.filter(x=>x!==n):[...pins,n];fetch('/state',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({pins})});draw()}
+// The window only exists where something is showing
+// Where the dock sits: the middle of it, as a share of the screen, so it fits any size
+// It only ever changes size when you press the smaller or bigger button.
+let moving=false,dock={c:.5,s:1,tiny:false};const SIZES=[.7,.8,.9,1],snap=s=>SIZES.reduce((a,b)=>Math.abs(b-s)<Math.abs(a-s)?b:a);
+function sit(){document.documentElement.style.setProperty('--d',dock.s);document.body.classList.toggle('tiny',dock.tiny);$('small').setAttribute('aria-label',$('small').title=dock.tiny?'Open the dock':'Shrink the dock');$('small').firstChild.style.transform=dock.tiny?'scaleX(-1)':'';
+  const at=SIZES.indexOf(dock.s);$('less').disabled=at<=0;$('plus').disabled=at===SIZES.length-1;
+  let s=dock.s;if($('bar').offsetWidth>SW-16){s*=(SW-16)/$('bar').offsetWidth;document.documentElement.style.setProperty('--d',s)}
+  const p=document.querySelector('.pane:not([hidden])'),w=Math.ceil(p?Math.max($('bar').offsetWidth,440):$('bar').offsetWidth),h=Math.ceil(46*s+(p?tallOf(p):0)),x=Math.round(Math.max(4,Math.min(SW-w-4,dock.c*SW-w/2))),y=SH-4-h;
+  for(const[k,v]of[['W',SW],['H',SH],['bx',-x],['by',-y]])document.body.style.setProperty('--'+k,v+'px');document.body.style.width=w+'px';document.body.style.height=h+'px';const now=[x,y,w,h];if(!moving&&now.join()!==sit.k){sit.k=now.join();ask(now)}}
+const tallOf=p=>p.id==='menu'?600:p.id==='ctx'?p.children.length*38+16:Math.ceil((p.children.length-1)/2)*33+56;
+// Only the newest size matters, so send one at a time
+let next=null,busy=false;async function ask(r){next=r;if(busy)return;busy=true;while(next){const[x,y,w,h]=next;next=null;await act({do:'size',x,y,w,h})}busy=false}
+// Edge resizes this page behind its back, which can scroll the buttons out of sight
+const steady=()=>{const r=$('bar').getBoundingClientRect(),d=document.documentElement,b=document.body;if(d.scrollTop||d.scrollLeft||b.scrollTop||b.scrollLeft||r.top<-2||r.left<-2||r.width<50){act({do:'lost',at:[d.scrollLeft,d.scrollTop,b.scrollLeft,b.scrollTop,r.left,r.top,r.width,r.height,innerWidth,innerHeight,b.style.width,b.style.height,document.visibilityState].map(v=>typeof v==='number'?Math.round(v):v)});d.scrollTo(0,0);b.scrollTo(0,0);sit()}};
+addEventListener('scroll',steady,true);addEventListener('resize',steady);setInterval(steady,1000);
+const keepDock=()=>fetch('/state',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({dock})});
+{let from=null,moved=false;const b=$('bar');
+  b.addEventListener('pointerdown',e=>{moved=false;if(e.button||e.target.closest('button'))return;from={x:e.screenX,c:dock.c,w:b.offsetWidth,grip:e.clientX}});
+  addEventListener('pointermove',e=>{if(!from)return;if(!(e.buttons&1))return end();const dx=(e.screenX-from.x)/K();if(!moved){if(Math.abs(dx)<3)return;close();moved=moving=true;
+      // On the real desktop the window itself follows the mouse, which is far smoother than asking from here
+      if(parent===window){act({do:'drag',grip:from.grip});from=null;return}try{b.setPointerCapture(e.pointerId)}catch{}}
+    {const half=from.w/2/SW,c=Math.max(half,Math.min(1-half,from.c+dx/SW));dock.c=Math.abs(c-.5)<.012?.5:c;sit()}});
+  const end=()=>{if(!from)return;from=null;if(!moved)return;moving=false;sit();keepDock()};
+  addEventListener('pointerup',end);addEventListener('pointercancel',end);b.addEventListener('click',e=>{if(moved){e.preventDefault();e.stopPropagation();moved=false}},true);b.addEventListener('dragstart',e=>e.preventDefault())}
+for(const[id,d]of[['less',-1],['plus',1]])$(id).onclick=()=>{close();dock.s=SIZES[Math.max(0,Math.min(SIZES.length-1,SIZES.indexOf(dock.s)+d))];sit();keepDock()};
+$('small').onclick=()=>{close();dock.tiny=!dock.tiny;sit();keepDock()};
+
+function close(){$('menu').hidden=$('ctx').hidden=$('widgets').hidden=true;sit()}
+function ctx(at,list){const c=$('ctx');$('menu').hidden=$('widgets').hidden=true;c.replaceChildren(...list.map(([n,f])=>{const b=document.createElement('button');b.textContent=n.slice(0,60);b.onclick=()=>{close();f()};return b}));c.hidden=false;sit()}
+function fill(){const q=$('find').value.trim().toLowerCase(),hit=apps.filter(a=>a.name.toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name)),out=[];
+  for(const[k,t]of[['desk','On your desktop'],['app','Apps']]){const l=hit.filter(a=>a.kind===k);if(!l.length)continue;const h=document.createElement('h2');h.textContent=t;out.push(h);
+    for(const a of l){const b=document.createElement('button'),s=document.createElement('span'),i=pic('i='+a.i);i.loading='lazy';s.textContent=a.name;b.append(i,s);b.onclick=()=>{close();open(a)};
+      if(k==='app')b.oncontextmenu=e=>{e.preventDefault();pin(a.name)},b.title='Right-click to '+(pins.includes(a.name)?'unpin':'pin');out.push(b)}}
+  if(!out.length){const p=document.createElement('p');p.textContent='No apps match that name.';out.push(p)}
+  $('list').replaceChildren(...out);if(q)$('list').querySelector('button')?.classList.add('pick')}
+const load=async()=>{const r=await fetch('/apps');if(r.ok){apps=await r.json();draw()}};
+$('start').onclick=()=>{const was=$('menu').hidden;close();if(was){$('find').value='';fill();$('menu').hidden=false;sit();$('find').focus();load().then(()=>$('find').value||fill())}};
+$('find').oninput=fill;$('find').onkeydown=e=>{if(e.key==='Enter')$('list').querySelector('button')?.click()};
+addEventListener('keydown',e=>{if(e.key==='Escape')close()});addEventListener('blur',()=>{if(document.querySelector('.pane:not([hidden])'))close()});
+addEventListener('contextmenu',e=>{if(e.target.id!=='find')e.preventDefault()});
+document.querySelectorAll('[data-do],[data-key]').forEach(b=>b.onclick=()=>{close();act(b.dataset.key?{do:'key',key:b.dataset.key}:{do:b.dataset.do})});
+// Restart and Shut down need a second click. Windows still lets apps ask about unsaved work.
+document.querySelectorAll('[data-power]').forEach(b=>{const name=b.textContent;let t;const calm=()=>{clearTimeout(t);b.textContent=name;b.classList.remove('sure')};b.onclick=()=>{if(b.classList.contains('sure')){calm();close();return act({do:'power',how:b.dataset.power})}b.classList.add('sure');b.textContent='Click again';t=setTimeout(calm,4000)}});
+for(const t of['dragover','drop'])addEventListener(t,e=>{if(e.dataTransfer?.types.includes('Files')){e.preventDefault();e.dataTransfer.dropEffect='none'}});
+// Tell the window helper when the title bar is really gone
+const frame=()=>act({do:'frame',page:'bar',side:(outerWidth-innerWidth)/2,top:outerHeight-innerHeight-(outerWidth-innerWidth)/2});frame();setInterval(frame,1500);addEventListener('resize',frame);
+const crew=new BroadcastChannel('crew');$('tidy').onclick=()=>{close();crew.postMessage('tidy')};
+$('others').onclick=()=>{const l=others.flatMap(t=>t.w.map(w=>[w.title,()=>go(w)]));close();if(l.length)ctx(null,l)};
+$('more').onclick=()=>{const was=$('widgets').hidden;close();if(was)crew.postMessage('list')};
+crew.onmessage=e=>{const d=e.data;if('tidied'in d)$('tidy').setAttribute('aria-label',$('tidy').title=d.tidied?'Undo tidy':'Tidy up');
+  if(d.widgets){const p=$('widgets'),h=document.createElement('h2');h.textContent='Widgets';p.replaceChildren(h,...d.widgets.map(w=>{const l=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.checked=w.on;i.onchange=()=>crew.postMessage({show:w.id,on:i.checked});l.append(i,w.name);return l}));if(p.hidden){p.hidden=false;sit()}}};
+// Shortcuts that would close this window or bring its title bar back do nothing here
+addEventListener('keydown',e=>{if((e.altKey&&e.key==='F4')||e.key==='F11'||(e.ctrlKey&&/^[wnt]$/i.test(e.key))){e.preventDefault();e.stopPropagation()}},true);
+const es=new EventSource('/events'),on=(n,f)=>es.addEventListener(n,e=>f(JSON.parse(e.data)));
+on('windows',m=>{wins=m.list;const a=wins.find(w=>w.active);if(a)front=a.h;else if(!document.hasFocus())front=0;draw();
+});
+on('dockat',m=>document.body.style.setProperty('--bx',-m.x+'px'));
+on('docked',m=>{const w=$('bar').offsetWidth;dock.c=(m.x+w/2)/SW;if(Math.abs(dock.c-.5)<.002)dock.c=.5;moving=false;sit.k='';sit();keepDock()});
+on('quiet',f=>{quiet=f.on&&f.hide;draw()});
+on('status',s=>{$('pc').textContent=(s.online?'Online':'Offline')+(s.battery===null?'':`  ${s.battery}%${s.charging?' charging':''}`);sit()});
+let ver;async function state(){try{const j=await(await fetch('/state')).json();if(ver&&ver!==j.v)return location.reload();ver=j.v;if(j.dock&&!moving){dock={...dock,...j.dock};dock.s=snap(dock.s)}if(j.pins)pins=j.pins;draw();sit()}catch{}}
+const tick=()=>{const d=new Date(),f=new URLSearchParams(location.search).get('hour'),t=f?f*60:d.getHours()*60+d.getMinutes();document.body.className=t>=390&&t<1110?'day':'night';$('time').textContent=d.toLocaleTimeString('en',{hour:'numeric',minute:'2-digit'})+'  '+d.toLocaleDateString('en',{month:'short',day:'numeric'});if($('time').offsetWidth!==tick.w){tick.w=$('time').offsetWidth;sit()}};
+tick();setInterval(tick,5000);state();setInterval(state,15000);load();sit();addEventListener('resize',sit);
+</script></body></html>

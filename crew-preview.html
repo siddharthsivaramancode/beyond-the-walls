@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crew preview</title>
+<style>
+:root{--bone:#f1e6cf;--dim:#c3bda4;--claude:#e07a55;--glass:rgba(24,38,31,.86);--edge:rgba(241,230,207,.2);--s:clamp(60px,8.8vw,168px)}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;min-height:600px;overflow:hidden;position:relative;color:var(--bone);font:16px/1.4 Bahnschrift,"Segoe UI",sans-serif;background:linear-gradient(#26453f 0,#7c7a55 42%,#d99a58 66%,#e9b672 74%)}
+.wall{position:absolute;left:0;right:0;bottom:17%;height:15%;background:repeating-linear-gradient(90deg,#8d7551 0 88px,#83704f 88px 92px);border-top:7px solid #a08660}
+.hill{position:absolute;left:-5%;right:-5%;bottom:0;height:23%;background:#233a2b;border-radius:50% 50% 0 0/22% 22% 0 0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--bone);outline-offset:2px}
+.today{position:absolute;left:28px;top:28px;width:min(370px,calc(100vw - 56px));max-height:46vh;overflow:auto;padding:20px;background:var(--glass);border:1px solid var(--edge);border-radius:18px}
+h1{font-size:27px;font-weight:600;margin:0 0 12px}
+.days{display:flex;gap:4px;margin-bottom:14px}
+.days button{flex:1;border:0;background:none;border-radius:10px;padding:6px 0;color:var(--dim);line-height:1.25}
+.days button b{display:block;font-size:18px;color:var(--bone)}
+.days button[aria-pressed=true]{background:var(--claude);color:#20150f}
+.days button[aria-pressed=true] b{color:#20150f}
+.ask{margin:0 0 8px}
+form{display:flex;gap:8px}
+input[type=text]{flex:1;min-width:0;background:rgba(0,0,0,.28);border:1px solid var(--edge);border-radius:10px;padding:9px 12px}
+input::placeholder{color:var(--dim)}
+.go{border:0;border-radius:10px;padding:9px 15px;background:var(--claude);color:#20150f;font-weight:600}
+ul{list-style:none;margin:12px 0 0;padding:0}
+li{display:flex;gap:10px;align-items:center;padding:7px 0}
+li label{flex:1;display:flex;gap:10px;align-items:center;overflow-wrap:anywhere}
+li input{accent-color:var(--claude);width:18px;height:18px;flex:none}
+li time{color:var(--dim);white-space:nowrap}
+li.done span{text-decoration:line-through;opacity:.6}
+li button{border:0;background:none;color:var(--dim);padding:2px 6px}
+.note{position:absolute;right:28px;top:28px;max-width:290px;margin:0;padding:10px 14px;background:var(--glass);border-radius:12px;font-size:14px}
+.crew{position:absolute;left:2vw;right:2vw;bottom:16px;display:grid;grid-template-columns:repeat(10,1fr)}
+.mate{position:relative;display:flex;flex-direction:column;align-items:center;border:0;background:none;padding:0;transition:transform .9s cubic-bezier(.4,0,.3,1)}
+.mate svg{width:var(--s);height:auto;display:block;overflow:visible;filter:drop-shadow(0 5px 3px rgba(0,0,0,.35))}
+.name{margin-top:4px;font-size:15px;font-weight:600}
+.job{font-size:13px;color:var(--dim)}
+.mate:hover svg,.mate.on svg{transform:translateY(-8px)}
+.mate svg{transition:transform .18s}
+.mate.working{transform:translateY(-90px)}
+.mate.working .name,.mate.working .job{visibility:hidden}
+.mate.walking .la{animation:step .24s steps(2) infinite}
+.mate.walking .lb{animation:step .24s steps(2) -.12s infinite}
+@keyframes step{50%{transform:translateY(-1.4px)}}
+.eyes{animation:blink 5s steps(1) infinite;animation-delay:var(--d);transform-box:fill-box;transform-origin:center}
+@keyframes blink{0%,95%{transform:none}96%,99%{transform:scaleY(.2)}}
+.spark{opacity:0}
+.mate.on .spark,.mate:hover .spark,.mate.working .spark{animation:spark 1.3s steps(4) infinite;animation-delay:var(--d)}
+@keyframes spark{0%,100%{opacity:0}40%,60%{opacity:1}}
+.say{display:block;position:absolute;z-index:5;width:min(360px,calc(100vw - 24px));padding:14px;background:#1b2b23;border:1px solid var(--edge);border-radius:14px}
+.say label{display:block;margin-bottom:8px}
+.say[hidden]{display:none}
+.task{position:absolute;width:min(200px,44vw);height:132px;bottom:22px;z-index:4;padding:12px 14px;background:#15211b;border:1px solid var(--edge);border-radius:12px;font-size:14px;overflow:hidden}
+.task b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.task p{margin:4px 0 0;color:var(--dim)}
+@media(max-width:820px){.crew{grid-template-columns:repeat(5,1fr);row-gap:8px}.job{display:none}.note{display:none}.today{max-height:40vh}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wall"></div><div class="hill"></div>
+<section class="today" aria-label="Your calendar">
+  <h1 id="title"></h1>
+  <div class="days" id="days"></div>
+  <form id="add">
+    <div style="flex:1;min-width:0"><p class="ask"><label for="item" id="ask"></label></p>
+    <div style="display:flex;gap:8px"><input type="text" id="item" autocomplete="off" placeholder="Finish homework at 6pm"><button class="go">Add</button></div></div>
+  </form>
+  <ul id="list"></ul>
+</section>
+<p class="note">Preview. The calendar saves what you add. The crew only acts out tasks for now.</p>
+<form class="say" id="say" hidden><label for="cmd" id="sayLabel"></label><div style="display:flex;gap:8px"><input type="text" id="cmd" autocomplete="off"><button class="go">Send</button></div></form>
+<div class="crew" id="crew"></div>
+<script>
+// Each sprite is [x, y, width, height, color] on an 18 x 23 grid.
+const O='#e07a55', E='#1c1512';
+const crew=[
+ ['Eren','Main project',[[5,3,8,1,'#3b261b'],[4,4,10,3,'#3b261b'],[3,5,2,10,'#3b261b'],[13,5,2,10,'#3b261b'],[2,9,1,5,'#2c1b13'],[15,9,1,5,'#2c1b13'],[5,7,3,1,'#3b261b'],[10,7,3,1,'#3b261b'],[5,8,1,2,'#3b261b'],[12,8,1,2,'#3b261b'],[6,4,2,1,'#5a3c2b']]],
+ ['Mikasa','Code review',[[4,4,10,3,'#17181d'],[3,5,2,6,'#17181d'],[13,5,2,6,'#17181d'],[5,7,4,1,'#17181d'],[10,7,3,1,'#17181d'],[8,8,1,1,'#17181d'],[3,13,12,2,'#b3262b'],[12,15,2,4,'#8f1c22']]],
+ ['Armin','Planning',[[5,3,8,1,'#f0cf72'],[4,4,10,3,'#f0cf72'],[3,5,2,8,'#f0cf72'],[13,5,2,8,'#f0cf72'],[5,7,8,1,'#f0cf72'],[6,4,3,1,'#fbe6a4'],[6,14,6,3,'#355f7d'],[9,14,0.4,3,'#f1e6cf']]],
+ ['Levi','Cleanup',[[5,3,8,1,'#1d1c22'],[4,4,10,2,'#1d1c22'],[4,6,4,1,'#1d1c22'],[10,6,4,1,'#1d1c22'],[4,7,2,2,'#1d1c22'],[12,7,2,2,'#1d1c22'],[7,13,4,1,'#fffaf0'],[8,14,2,2,'#fffaf0']]],
+ ['Hange','Experiments',[[4,4,10,3,'#6b3f27'],[3,6,1,4,'#6b3f27'],[12,2,3,2,'#6b3f27'],[14,1,2,3,'#6b3f27'],[5,7,2,1,'#6b3f27'],[11,7,2,1,'#6b3f27'],[5,8,4,.6,'#e8e4da'],[5,11.4,4,.6,'#e8e4da'],[5,8,.6,4,'#e8e4da'],[8.4,8,.6,4,'#e8e4da'],[9.4,8,4,.6,'#e8e4da'],[9.4,11.4,4,.6,'#e8e4da'],[9.4,8,.6,4,'#e8e4da'],[12.8,8,.6,4,'#e8e4da']]],
+ ['Jean','Shipping',[[5,3,8,1,'#b58a5a'],[4,4,10,2,'#b58a5a'],[4,6,1,3,'#4d3827'],[13,6,1,3,'#4d3827'],[5,6,4,1,'#b58a5a'],[7,13,4,1,'#7d5a3b'],[8,14,2,1,'#7d5a3b']]],
+ ['Connie','Quick fixes',[[5,5,8,1,'#8f8779'],[4,6,10,1,'#8f8779'],[6,5,1,1,'#aaa294'],[10,5,1,1,'#aaa294']]],
+ ['Sasha','Research',[[5,3,8,1,'#7c3f22'],[4,4,10,3,'#7c3f22'],[3,6,1,5,'#7c3f22'],[14,4,2,2,'#7c3f22'],[15,6,2,6,'#7c3f22'],[5,7,3,1,'#7c3f22'],[11,7,2,2,'#7c3f22'],[0,11,3,3,'#c99a5b'],[1,12,.7,.7,'#8a6534']]],
+ ['Falco','Email',[[5,3,2,1,'#d8b98a'],[8,3,3,1,'#d8b98a'],[4,4,10,2,'#d8b98a'],[4,6,2,2,'#d8b98a'],[7,6,2,1,'#d8b98a'],[12,6,2,1,'#d8b98a'],[14,11,4,3,'#fffaf0'],[15,12,2,.6,'#b3262b']]],
+ ['Gabi','Calendar',[[6,2,5,2,'#4a2b1d'],[4,4,10,3,'#4a2b1d'],[3,6,1,4,'#4a2b1d'],[14,6,1,4,'#4a2b1d'],[5,7,2,2,'#4a2b1d'],[10,7,3,1,'#4a2b1d'],[0,11,3,2,'#f2c14e'],[1,10,1,1,'#f2c14e'],[1,13,1,.7,'#a87516']]]
+];
+const R=([x,y,w,h,c])=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
+const $=id=>document.getElementById(id);
+const sprite=hair=>`<svg viewBox="0 0 18 23" shape-rendering="crispEdges" aria-hidden="true">
+<g class="la">${R([4,16,2,6,O])}${R([10,16,2,6,O])}</g><g class="lb">${R([7,16,2,6,O])}${R([12.5,16,1.5,6,O])}</g>
+${R([4,6,10,10,O])}${R([2,11,2,3,O])}${R([14,11,2,3,O])}
+<g class="eyes">${R([6.4,9,1.2,2,E])}${R([10.4,9,1.2,2,E])}</g>${hair.map(R).join('')}
+<g class="spark">${[[1,2],[16,0],[0,7],[17,8]].map(([x,y])=>R([x-.3,y+.4,1.4,.6,'#fff0b8'])+R([x+.1,y,.6,1.4,'#fff0b8'])).join('')}</g></svg>`;
+let active=null;
+crew.forEach(([name,job,hair],i)=>{
+  const b=document.createElement('button');
+  b.className='mate';b.style.setProperty('--d',-(i*.7)+'s');
+  b.setAttribute('aria-label',`Give ${name} a task. ${job}.`);
+  b.innerHTML=sprite(hair)+`<span class="name">${name}</span><span class="job">${job}</span>`;
+  b.onclick=()=>{ if(!b.classList.contains('working')) openSay(b,name); };
+  $('crew').append(b);
+});
+function openSay(b,name){
+  closeSay();active={b,name};b.classList.add('on');
+  $('sayLabel').textContent=`What should ${name} do?`;
+  const s=$('say');s.hidden=false;
+  const r=b.getBoundingClientRect();
+  s.style.left=Math.max(12,Math.min(innerWidth-s.offsetWidth-12,r.left+r.width/2-s.offsetWidth/2))+'px';
+  s.style.top=r.top-s.offsetHeight-14+'px';
+  $('cmd').value='';$('cmd').focus();
+}
+function closeSay(){ if(active)active.b.classList.remove('on');active=null;$('say').hidden=true; }
+addEventListener('keydown',e=>{if(e.key==='Escape')closeSay()});
+addEventListener('resize',closeSay);
+$('say').onsubmit=e=>{
+  e.preventDefault();const text=$('cmd').value.trim();if(!text||!active)return;
+  const {b,name}=active;closeSay();
+  const r=b.getBoundingClientRect(),t=document.createElement('div');
+  t.className='task';t.setAttribute('role','status');
+  t.innerHTML='<b></b><p></p>';t.firstChild.textContent=text;t.lastChild.textContent=`${name} is heading over`;
+  document.body.append(t);
+  t.style.left=Math.max(8,Math.min(innerWidth-t.offsetWidth-8,r.left+r.width/2-t.offsetWidth/2))+'px';
+  t.style.bottom=innerHeight-r.bottom+'px';
+  b.classList.add('working','walking');
+  setTimeout(()=>{b.classList.remove('walking');t.lastChild.textContent=`${name} is working on it`},950);
+  setTimeout(()=>{t.lastChild.textContent='Done acting it out. Nothing was really run.'},5200);
+  setTimeout(()=>{t.remove();b.classList.add('walking');b.classList.remove('working');setTimeout(()=>b.classList.remove('walking'),950)},8200);
+};
+// Calendar, stored only in this browser.
+const KEY='walls-calendar';let store={};try{store=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const plus=n=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+n);return d};
+let day=0;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(store))}catch{}};
+function draw(){
+  const d=plus(day),items=store[iso(d)]||[];
+  $('title').textContent=day===0?'Today':d.toLocaleDateString('en',{weekday:'long',month:'short',day:'numeric'});
+  $('ask').textContent=day===0?'Hey Sid, anything you need to be reminded of today?':'What do you need to get done?';
+  $('days').replaceChildren(...[0,1,2,3,4,5,6].map(n=>{const x=plus(n),b=document.createElement('button');
+    b.innerHTML=`${x.toLocaleDateString('en',{weekday:'short'})}<b>${x.getDate()}</b>`;b.setAttribute('aria-pressed',n===day);b.onclick=()=>{day=n;draw()};return b}));
+  $('list').replaceChildren(...items.map((it,i)=>{const li=document.createElement('li');li.className=it.done?'done':'';
+    li.innerHTML='<label><input type="checkbox"><span></span></label><time></time><button type="button">Remove</button>';
+    li.querySelector('span').textContent=it.text;li.querySelector('time').textContent=it.label||'';
+    const c=li.querySelector('input');c.checked=it.done;c.onchange=()=>{it.done=c.checked;save();draw()};
+    li.querySelector('button').onclick=()=>{items.splice(i,1);save();draw()};return li}));
+}
+$('add').onsubmit=e=>{
+  e.preventDefault();let text=$('item').value.trim();if(!text)return;
+  let offset=day,label='',mins=9999;
+  if(/\btomorrow\b/i.test(text)){offset=1;text=text.replace(/\s*\btomorrow\b/i,'')}
+  const m=text.match(/\s*\bat (\d{1,2})(?::(\d\d))?\s*(am|pm)\b/i);
+  if(m&&+m[1]>=1&&+m[1]<=12&&+(m[2]||0)<60){mins=(+m[1]%12+(/pm/i.test(m[3])?12:0))*60+ +(m[2]||0);label=`${+m[1]}:${m[2]||'00'} ${m[3].toUpperCase()}`;text=text.replace(m[0],'')}
+  text=text.trim()||'Reminder';
+  const k=iso(plus(offset));(store[k]??=[]).push({text,label,mins,done:false});store[k].sort((a,b)=>a.mins-b.mins);
+  save();day=offset;$('item').value='';draw();
+};
+draw();
+</script>
+</body>
+</html>

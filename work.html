@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'"><title>At work</title>
+<style>
+body{margin:0;height:100vh;display:flex;flex-direction:column;background:#f1ead6;color:#2c2a20;font:17px/1.55 "High Tower Text",Georgia,serif;overflow:hidden}
+header{flex:none;padding:16px 28px 12px;background:#23402f;color:#f0ecdc}
+h1{margin:0;font:400 23px/1.2 "Bodoni MT Black","Bodoni MT",Georgia,serif;color:#f3dfae}
+header p{margin:3px 0 0;font-size:15px;color:#c9d6bd;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+h2{flex:none;margin:0;padding:14px 28px 8px;font:400 17px/1.3 "High Tower Text",Georgia,serif;color:#6a4a1f;overflow-wrap:anywhere}
+pre{flex:1;min-height:0;margin:0;padding:0 28px 24px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;scrollbar-width:thin}
+pre.code{font:14px/1.5 "Cascadia Mono",Consolas,monospace}
+pre.on::after{content:"";display:inline-block;width:8px;height:1em;vertical-align:-2px;background:#8c5a1e}
+</style>
+<header><h1></h1><p></p></header><h2></h2><pre></pre>
+<script>
+let t;const $=q=>document.querySelector(q);
+function show(o){clearInterval(t);document.title=o.name+' at work';$('h1').textContent=o.name;$('header p').textContent=o.job||'';
+  const p=$('pre'),s=o.text||'';$('h2').textContent={start:'Getting started',read:'Reading '+(o.file||''),write:'Writing '+(o.file||''),answer:'Finished'}[o.kind]||o.name2||'';
+  p.className=/^(write|read)$/.test(o.kind)&&!/\.(md|txt)$/i.test(o.file||'')?'code':'';
+  if(o.kind!=='write'&&o.kind!=='answer'){p.textContent=s;p.scrollTop=0;return}
+  let n=0;const step=Math.max(2,Math.ceil(s.length/190));p.classList.add('on');p.textContent='';t=setInterval(()=>{n=Math.min(s.length,n+step);p.textContent=s.slice(0,n);if(o.kind==='write')p.scrollTop=p.scrollHeight;if(n>=s.length){clearInterval(t);p.classList.remove('on')}},30)}
+</script></html>
