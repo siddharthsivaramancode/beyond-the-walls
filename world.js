@@ -116,10 +116,15 @@ const hemi = new THREE.HemisphereLight(0x7f9ee0, 0x0a1022, .9); scene.add(hemi);
 const key = new THREE.DirectionalLight(0xffd9a6, 1.6); key.position.copy(SUN_AT).normalize().multiplyScalar(200); scene.add(key);
 const rim = new THREE.PointLight(0x9fd2ff, 900, 160, 1.6); rim.position.set(0, 30, 0); scene.add(rim);
 // How the Blender scene glows: the exporter keeps only base colours, so each part gets its look back here
+const PULSE = { value: 0 };
 const GLOWING = new Set(['Canopy', 'Stars', 'Core', 'Sun', 'Halo', 'Motes', 'Glow']);
 function dress(m) {
   if (m.name === 'Sky') return new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
-  if (m.name === 'Veins') return new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: true, side: THREE.DoubleSide });
+  if (m.name === 'Veins') { // light pulses running along every vein, outward from the tree
+    const v = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    v.onBeforeCompile = sh => { sh.uniforms.uTime = PULSE; sh.vertexShader = 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = 'uniform float uTime; varying vec3 vW;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'float d = length(vW.xz) * .9 + vW.y * 1.4; outgoingLight *= .55 + 1.25 * pow(.5 + .5 * sin(d * .35 - uTime * 2.2), 6.0);\n#include <opaque_fragment>'); };
+    return v; }
   if (m.name === 'Corona') return new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide });
   if (GLOWING.has(m.name)) return new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: !['Stars', 'Sun', 'Halo'].includes(m.name) });
   const s = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 });
@@ -376,7 +381,7 @@ renderer.setAnimationLoop(() => {
   else if (landed) steer();
   if (motes && glbMotes && !calm) { motes.rotation.y = t * .02; motes.position.y = Math.sin(t * .4) * .8; }
   else if (motes && !calm) { const p = motes.geometry.attributes.position; for (let i = 0; i < p.count; i++) { let y = p.getY(i) + dt * (1.2 + (i % 7) * .35); if (y > 95) y = 0; p.setY(i, y); } p.needsUpdate = true; }
-  growing(performance.now()); neon(dt, t); placeTags();
+  PULSE.value = calm ? 0 : t; growing(performance.now()); neon(dt, t); placeTags();
   for (const f of people) if (!calm && !figureModel) f.children[1] && (f.children[1].position.y = 2.33 + Math.sin(t * 1.6 + f.userData.bob) * .05);
   composer.render();
 });
